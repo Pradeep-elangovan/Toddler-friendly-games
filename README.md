@@ -200,3 +200,7 @@ Teaches Straight, Left, Right and Back, the way a child reads a map. The marker 
 - `screenTimeLogic.ts` (timer, sums, tests) and `ScreenTime.tsx` (panel, grown-up keypad, lock screen): screen time limit.
 - `src/MatchGame.tsx`, `src/matchLogic.ts`: the Number Match game and its levels (`critterNames` in `gameData.ts` are its extra animal and vegetable icons).
 - `src/TripleGame.tsx`, `src/tripleLogic.ts`: the Triple Tiles game, its layouts and the dealing of pictures.
+
+## Screen time: daily reset
+
+When the timer runs out the app locks. 20 hours after that moment the lock lifts by itself and a fresh 15 minute timer starts (checked while the app is open and when it comes back to the front). The lock screen says roughly how many hours are left. The grown-up math unlock still works at any time. Setting the phone clock back adds no time; setting it forward can unlock early (the app is offline, so there is no server to check).

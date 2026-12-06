@@ -731,7 +731,7 @@ export default function App() {
       )}
 
       <MinuteWarning remainingMs={screenTime.timer.remainingMs} />
-      {screenTime.status === 'expired' && <LockScreen onStart={screenTime.start} />}
+      {screenTime.status === 'expired' && <LockScreen onStart={screenTime.start} timer={screenTime.timer} />}
     </div>
   )
 }

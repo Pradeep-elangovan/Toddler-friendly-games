@@ -2042,3 +2042,5 @@ html.bw {
 .lives { display: flex; justify-content: center; gap: 6px; font-size: 1.5rem; line-height: 1; margin: -2px 0; }
 .lives .on { color: #ef476f; }
 .lives .off { color: #cbd5e1; animation: none; }
+
+.st-back { margin: 0 0 6px; font-weight: 800; color: #6b5bd6; }

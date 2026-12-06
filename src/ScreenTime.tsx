@@ -4,6 +4,8 @@ import {
   COOLDOWN_MS,
   MAX_WRONG,
   NO_TIMER,
+  autoReset,
+  msUntilReset,
   TIMER_OPTIONS,
   formatTime,
   loadTimer,
@@ -42,11 +44,20 @@ export function useScreenTime() {
       last = now
       if (document.visibilityState !== 'visible') return
       const cur = ref.current
-      if (cur.remainingMs === null || cur.remainingMs <= 0) return
-      update(tick(cur, elapsed))
+      if (cur.remainingMs === null) return
+      if (cur.remainingMs <= 0) {
+        // locked: 20 hours after time ran out, a fresh 15 minute timer starts by itself
+        const next = autoReset(cur, now)
+        if (next !== cur) update(next)
+        return
+      }
+      update(tick(cur, elapsed, now))
     }, 1000)
     const onVisible = () => {
       last = Date.now() // time spent hidden does not count
+      const cur = ref.current
+      const next = autoReset(cur)
+      if (next !== cur) update(next) // but the clock does: the lock may be over by now
     }
     document.addEventListener('visibilitychange', onVisible)
     return () => {
@@ -277,8 +288,14 @@ export function ScreenTimePanel({
 }
 
 /** Time is up: the whole app is covered until a grown-up solves the sum and picks a new timer. */
-export function LockScreen({ onStart }: { onStart: (m: TimerMinutes) => void }) {
+export function LockScreen({ onStart, timer }: { onStart: (m: TimerMinutes) => void; timer: TimerState }) {
   const [passed, setPassed] = useState(false)
+  const [now, setNow] = useState(Date.now())
+  useEffect(() => {
+    const id = window.setInterval(() => setNow(Date.now()), 60000)
+    return () => window.clearInterval(id)
+  }, [])
+  const hours = Math.ceil(msUntilReset(timer, now) / 3600000)
   return (
     <div className="st-lock" role="alertdialog" aria-modal="true" aria-label="Screen time is over">
       <div className="st-lock-card">
@@ -287,6 +304,11 @@ export function LockScreen({ onStart }: { onStart: (m: TimerMinutes) => void }) 
         </div>
         <h1>Time is up!</h1>
         <p className="st-note">Great playing! Screen time is over for now.</p>
+        {hours > 0 && (
+          <p className="st-back" data-testid="st-back">
+            {hours <= 1 ? 'Back to play in about 1 hour' : `Back to play in about ${hours} hours`}
+          </p>
+        )}
         {passed ? (
           <div className="st-gate plain">
             <h2>More time?</h2>

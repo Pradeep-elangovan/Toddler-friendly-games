@@ -11,9 +11,15 @@ export type TimerState = {
   remainingMs: number | null
   /** the length of the timer that was chosen, in minutes (for the progress bar) */
   totalMin: number | null
+  /** when the time ran out (clock time, ms). After RESET_AFTER_MS the timer starts again by itself. */
+  expiredAt?: number | null
 }
 
 export const NO_TIMER: TimerState = { remainingMs: null, totalMin: null }
+
+/** After time runs out the lock lifts by itself this long later, with a fresh timer of RESET_MINUTES. */
+export const RESET_AFTER_MS = 20 * 60 * 60 * 1000
+export const RESET_MINUTES: TimerMinutes = 15
 
 export function loadTimer(): TimerState {
   try {
@@ -21,7 +27,9 @@ export function loadTimer(): TimerState {
     if (!raw) return NO_TIMER
     const v = JSON.parse(raw)
     if (typeof v.remainingMs === 'number' && v.remainingMs >= 0 && v.remainingMs <= 45 * 60000 + 1000) {
-      return { remainingMs: v.remainingMs, totalMin: typeof v.totalMin === 'number' ? v.totalMin : null }
+      // an expired timer saved before the 20 hour rule existed starts its 20 hours now
+      const expiredAt = v.remainingMs > 0 ? null : typeof v.expiredAt === 'number' ? v.expiredAt : Date.now()
+      return autoReset({ remainingMs: v.remainingMs, totalMin: typeof v.totalMin === 'number' ? v.totalMin : null, expiredAt })
     }
   } catch {
     /* storage blocked or damaged: no timer */
@@ -38,7 +46,20 @@ export function saveTimer(t: TimerState) {
   }
 }
 
-export const startTimer = (min: TimerMinutes): TimerState => ({ remainingMs: min * 60000, totalMin: min })
+export const startTimer = (min: TimerMinutes): TimerState => ({ remainingMs: min * 60000, totalMin: min, expiredAt: null })
+
+/** Milliseconds until an expired timer starts again by itself (0 if it is not locked). A clock set back adds no time. */
+export function msUntilReset(t: TimerState, now: number = Date.now()): number {
+  if (t.remainingMs === null || t.remainingMs > 0 || typeof t.expiredAt !== 'number') return 0
+  return Math.max(0, RESET_AFTER_MS - Math.max(0, now - t.expiredAt))
+}
+
+/** If 20 hours have passed since the time ran out, start a fresh 15 minute timer; otherwise leave it as it is. */
+export function autoReset(t: TimerState, now: number = Date.now()): TimerState {
+  if (t.remainingMs === null || t.remainingMs > 0 || typeof t.expiredAt !== 'number') return t
+  if (now - t.expiredAt >= RESET_AFTER_MS) return startTimer(RESET_MINUTES)
+  return t
+}
 
 export type TimerStatus = 'none' | 'running' | 'expired'
 export const statusOf = (t: TimerState): TimerStatus => (t.remainingMs === null ? 'none' : t.remainingMs <= 0 ? 'expired' : 'running')
@@ -55,10 +76,11 @@ export function formatTime(ms: number): string {
  * Counting down: only time the app was really open counts. A tick longer than a few seconds (the phone slept, the tab
  * was hidden) is ignored, so the child never loses time they did not use, and nobody gains time by changing the clock.
  */
-export function tick(t: TimerState, elapsedMs: number): TimerState {
+export function tick(t: TimerState, elapsedMs: number, now: number = Date.now()): TimerState {
   if (t.remainingMs === null || t.remainingMs <= 0) return t
   const used = Math.min(Math.max(elapsedMs, 0), 5000)
-  return { ...t, remainingMs: Math.max(0, t.remainingMs - used) }
+  const remainingMs = Math.max(0, t.remainingMs - used)
+  return { ...t, remainingMs, expiredAt: remainingMs === 0 ? now : null }
 }
 
 export type AdultProblem = { text: string; answer: number }
